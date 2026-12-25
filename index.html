@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b7a3e">
+<title>Marcar Bingo</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4f7f4;color:#14261a}
+main{max-width:520px;margin:0 auto;padding:14px 12px 28px}
+h1{font-size:28px;margin:4px 0 2px;text-align:center}
+.sub{text-align:center;color:#4a5d50;margin:0 0 12px;font-size:15px}
+#faltam{text-align:center;font-size:20px;font-weight:700;margin:10px 0}
+#aviso{min-height:28px;text-align:center;font-size:18px;font-weight:600;margin:6px 0;color:#0b7a3e}
+#aviso.erro{color:#b3261e}
+#banner{display:none;text-align:center;background:#0b7a3e;color:#fff;font-size:26px;font-weight:800;border-radius:14px;padding:12px;margin:10px 0}
+.grade{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.letra{background:#0b7a3e;color:#fff;text-align:center;font-size:26px;font-weight:800;border-radius:10px;padding:8px 0}
+.casa{aspect-ratio:1;border:2px solid #9db8a6;background:#fff;border-radius:12px;font-size:clamp(22px,7vw,34px);font-weight:700;color:#14261a;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+.casa.marcada{background:#ffd83d;border-color:#c9a400;box-shadow:inset 0 0 0 3px #fff3b0}
+.casa.livre{background:#e3f2e7;font-size:clamp(13px,4vw,18px);color:#0b7a3e}
+.linha-sorteado{display:flex;gap:8px;margin:16px 0 8px}
+.linha-sorteado input{flex:1;font-size:24px;padding:12px;border:2px solid #9db8a6;border-radius:12px;text-align:center;min-width:0}
+button.acao{font-size:18px;font-weight:700;border:0;border-radius:12px;padding:14px 16px;background:#0b7a3e;color:#fff;cursor:pointer}
+button.secundario{background:#e3f2e7;color:#0b5c2f}
+.botoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#painel-nova{display:none;background:#fff;border:2px solid #9db8a6;border-radius:16px;padding:14px;margin-top:16px}
+#painel-nova h2{margin:0 0 10px;font-size:21px;text-align:center}
+#painel-nova label{font-size:16px;font-weight:600;display:block;margin:10px 0 6px}
+#painel-nova input[type=text],#painel-nova input[type=number]{width:100%;font-size:20px;padding:10px;border:2px solid #9db8a6;border-radius:10px;text-align:center}
+.grade-editar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.grade-editar input{width:100%;aspect-ratio:1;font-size:22px;font-weight:700;text-align:center;border:2px solid #9db8a6;border-radius:10px;padding:0}
+.grade-editar .livre-editar{display:flex;align-items:center;justify-content:center;background:#e3f2e7;border-radius:10px;font-weight:800;color:#0b7a3e;font-size:14px}
+#status-foto{min-height:24px;text-align:center;font-size:16px;margin:10px 0;color:#4a5d50}
+.versao{text-align:center;color:#8aa391;font-size:13px;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1>🎱 Marcar Bingo</h1>
+  <p class="sub">Cartela <span id="rotulo">1625</span></p>
+  <div id="banner"></div>
+  <div class="grade" id="grade"></div>
+  <p id="faltam"></p>
+  <p id="aviso" aria-live="polite"></p>
+  <div class="linha-sorteado">
+    <input id="sorteado" type="number" inputmode="numeric" min="1" max="99" placeholder="Número sorteado">
+    <button class="acao" id="btn-marcar">Marcar</button>
+  </div>
+  <div class="botoes">
+    <button class="acao secundario" id="btn-limpar">Limpar marcas</button>
+    <button class="acao secundario" id="btn-nova">Nova cartela</button>
+  </div>
+
+  <section id="painel-nova">
+    <h2>Nova cartela</h2>
+    <button class="acao" id="btn-foto" style="width:100%">📷 Tirar foto da cartela</button>
+    <input id="foto" type="file" accept="image/*" capture="environment" hidden>
+    <p id="status-foto">Bate a foto enquadrando só a cartela. Depois confere os números.</p>
+    <label for="novo-rotulo">Número da cartela</label>
+    <input id="novo-rotulo" type="text" inputmode="numeric" placeholder="Ex.: 1625">
+    <div class="grade" style="margin-top:12px">
+      <div class="letra">B</div><div class="letra">I</div><div class="letra">N</div><div class="letra">G</div><div class="letra">O</div>
+    </div>
+    <div class="grade-editar" id="grade-editar"></div>
+    <div class="botoes">
+      <button class="acao secundario" id="btn-cancelar">Cancelar</button>
+      <button class="acao" id="btn-comecar">Começar</button>
+    </div>
+  </section>
+
+  <p class="versao">Marcar Bingo v1 · 25/12/2026</p>
+</main>
+<script>
+"use strict";
+const CHAVE = "marcar-bingo-v1";
+const LETRAS = ["B","I","N","G","O"];
+// Partida em andamento do Fabrício: cartela 1625, tudo marcado menos 11 e 13.
+const SEMENTE = {
+  rotulo: "1625",
+  casas: [11,27,41,56,75, 13,28,40,60,70, 2,17,0,54,69, 1,24,35,51,65, 12,16,34,50,72],
+  marcados: [27,41,56,75,28,40,60,70,2,17,54,69,1,24,35,51,65,12,16,34,50,72]
+};
+let estado;
+try { estado = JSON.parse(localStorage.getItem(CHAVE)) || null; } catch(e) { estado = null; }
+if (!estado || !Array.isArray(estado.casas) || estado.casas.length !== 25) {
+  estado = JSON.parse(JSON.stringify(SEMENTE));
+  salvar();
+}
+function salvar(){ try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch(e){} }
+const $ = id => document.getElementById(id);
+
+function linhasCompletas(){
+  const m = i => estado.casas[i] === 0 || estado.marcados.includes(estado.casas[i]);
+  const linhas = [];
+  for (let r=0;r<5;r++) linhas.push([0,1,2,3,4].map(c=>r*5+c));
+  for (let c=0;c<5;c++) linhas.push([0,1,2,3,4].map(r=>r*5+c));
+  linhas.push([0,6,12,18,24],[4,8,12,16,20]);
+  return linhas.filter(l => l.every(m)).length;
+}
+function desenhar(){
+  $("rotulo").textContent = estado.rotulo || "—";
+  const g = $("grade"); g.innerHTML = "";
+  LETRAS.forEach(l => { const d=document.createElement("div"); d.className="letra"; d.textContent=l; g.appendChild(d); });
+  estado.casas.forEach((n,i) => {
+    const b = document.createElement("button");
+    if (n === 0) { b.className = "casa livre marcada"; b.textContent = "LIVRE"; }
+    else {
+      b.className = "casa" + (estado.marcados.includes(n) ? " marcada" : "");
+      b.textContent = n;
+      b.onclick = () => {
+        if (estado.marcados.includes(n)) estado.marcados = estado.marcados.filter(x=>x!==n);
+        else estado.marcados.push(n);
+        salvar(); desenhar();
+      };
+    }
+    g.appendChild(b);
+  });
+  const faltam = estado.casas.filter(n => n!==0 && !estado.marcados.includes(n)).length;
+  $("faltam").textContent = faltam === 0 ? "Cartela completa!" : ("Faltam " + faltam + (faltam===1 ? " número" : " números"));
+  const banner = $("banner");
+  if (faltam === 0) { banner.style.display="block"; banner.textContent="🎉 BINGO! 🎉"; }
+  else if (linhasCompletas() > 0) { banner.style.display="block"; banner.textContent="Linha completa! 🎉"; }
+  else banner.style.display = "none";
+}
+function avisar(texto, erro){
+  const a = $("aviso"); a.textContent = texto; a.className = erro ? "erro" : "";
+}
+$("btn-marcar").onclick = marcarSorteado;
+$("sorteado").addEventListener("keydown", e => { if (e.key === "Enter") marcarSorteado(); });
+function marcarSorteado(){
+  const n = parseInt($("sorteado").value, 10);
+  if (!n) return;
+  $("sorteado").value = "";
+  if (!estado.casas.includes(n)) { avisar("O " + n + " não está na tua cartela", true); return; }
+  if (estado.marcados.includes(n)) { avisar("O " + n + " já estava marcado", false); return; }
+  estado.marcados.push(n); salvar(); desenhar();
+  const col = LETRAS[estado.casas.indexOf(n) % 5];
+  avisar("Tem! O " + col + "-" + n + " foi marcado", false);
+}
+$("btn-limpar").onclick = () => {
+  if (confirm("Limpar todas as marcas desta cartela?")) {
+    estado.marcados = []; salvar(); desenhar(); avisar("Marcas limpas. Boa sorte!", false);
+  }
+};
+
+// ---- Nova cartela ----
+const entradas = [];
+(function montarEditar(){
+  const g = $("grade-editar");
+  for (let i=0;i<25;i++){
+    if (i === 12) { const d=document.createElement("div"); d.className="livre-editar"; d.textContent="LIVRE"; g.appendChild(d); entradas.push(null); continue; }
+    const inp = document.createElement("input");
+    inp.type="number"; inp.inputMode="numeric"; inp.min="1"; inp.max="75"; inp.placeholder="·";
+    g.appendChild(inp); entradas.push(inp);
+  }
+})();
+$("btn-nova").onclick = () => {
+  $("painel-nova").style.display = "block";
+  $("novo-rotulo").value = "";
+  entradas.forEach(e => { if (e) e.value = ""; });
+  $("status-foto").textContent = "Bate a foto enquadrando só a cartela. Depois confere os números.";
+  $("painel-nova").scrollIntoView({behavior:"smooth"});
+};
+$("btn-cancelar").onclick = () => { $("painel-nova").style.display = "none"; };
+$("btn-comecar").onclick = () => {
+  const casas = entradas.map(e => e ? (parseInt(e.value,10) || 0) : 0);
+  const nums = casas.filter(n => n > 0);
+  if (nums.length < 24) { alert("Faltam números: confere as casas vazias antes de começar."); return; }
+  if (new Set(nums).size !== nums.length) { alert("Tem número repetido na cartela. Confere antes de começar."); return; }
+  estado = { rotulo: $("novo-rotulo").value.trim(), casas, marcados: [] };
+  salvar(); desenhar();
+  $("painel-nova").style.display = "none";
+  avisar("Cartela nova pronta. Boa sorte!", false);
+  window.scrollTo({top:0, behavior:"smooth"});
+};
+$("btn-foto").onclick = () => $("foto").click();
+$("foto").addEventListener("change", async e => {
+  const arq = e.target.files[0];
+  e.target.value = "";
+  if (!arq) return;
+  const st = $("status-foto");
+  st.textContent = "Lendo a foto… pode demorar um pouquinho.";
+  try {
+    const lidos = await lerFoto(arq);
+    let preenchidos = 0;
+    lidos.forEach((n,i) => { if (entradas[i]) { entradas[i].value = n || ""; if (n) preenchidos++; } });
+    st.textContent = "Li " + preenchidos + " de 24 números. Confere com o papel e corrige o que faltar.";
+  } catch(err) {
+    st.textContent = "Não consegui ler a foto. Digita os números nas casas abaixo.";
+  }
+});
+
+// ---- Leitura da foto (OCR no próprio celular) ----
+function carregarTesseract(){
+  return new Promise((ok, falha) => {
+    if (window.Tesseract) return ok();
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    s.onload = ok; s.onerror = falha;
+    document.head.appendChild(s);
+  });
+}
+async function lerFoto(arq){
+  await carregarTesseract();
+  const bmp = await createImageBitmap(arq);
+  const escala = Math.min(1, 1200 / bmp.width);
+  const W = Math.round(bmp.width * escala), H = Math.round(bmp.height * escala);
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d", {willReadFrequently:true});
+  ctx.drawImage(bmp, 0, 0, W, H);
+  const img = ctx.getImageData(0,0,W,H), px = img.data;
+  const cinza = new Float32Array(W*H);
+  for (let i=0;i<W*H;i++) cinza[i] = 0.299*px[i*4] + 0.587*px[i*4+1] + 0.114*px[i*4+2];
+  // Acha o papel branco
+  const linhaClara = new Float32Array(H), colunaClara = new Float32Array(W);
+  for (let y=0;y<H;y++) for (let x=0;x<W;x++) if (cinza[y*W+x] > 150) { linhaClara[y]++; colunaClara[x]++; }
+  let y0=0,y1=H-1,x0=0,x1=W-1;
+  for (let y=0;y<H;y++) if (linhaClara[y] > W*0.4) { y0=y; break; }
+  for (let y=H-1;y>=0;y--) if (linhaClara[y] > W*0.4) { y1=y; break; }
+  for (let x=0;x<W;x++) if (colunaClara[x] > H*0.25) { x0=x; break; }
+  for (let x=W-1;x>=0;x--) if (colunaClara[x] > H*0.25) { x1=x; break; }
+  const larguraPapel = x1-x0, alturaPapel = y1-y0;
+  // Acha as 6 linhas horizontais da grade (espaçamento igual)
+  const perfil = new Float32Array(alturaPapel);
+  for (let y=0;y<alturaPapel;y++){
+    let escuros=0;
+    for (let x=0;x<larguraPapel;x++) if (cinza[(y0+y)*W + x0+x] < 140) escuros++;
+    perfil[y] = escuros / larguraPapel;
+  }
+  const suave = new Float32Array(alturaPapel);
+  for (let y=0;y<alturaPapel;y++){
+    let soma=0,n=0;
+    for (let k=-2;k<=2;k++){ const j=y+k; if (j>=0&&j<alturaPapel){ soma+=perfil[j]; n++; } }
+    suave[y]=soma/n;
+  }
+  let melhor=null;
+  for (let t=Math.floor(alturaPapel*0.11); t<alturaPapel*0.16; t++)
+    for (let b=Math.floor(alturaPapel*0.05); b<alturaPapel*0.30; b++){
+      if (b+5*t >= alturaPapel) break;
+      let s=0; for (let j=0;j<6;j++) s+=suave[b+j*t];
+      if (!melhor || s>melhor.s) melhor={s,b,t};
+    }
+  const ys = [0,1,2,3,4,5].map(j => y0 + melhor.b + j*melhor.t);
+  const xs = [0,1,2,3,4,5].map(i => x0 + i*(larguraPapel/5));
+  // OCR casa por casa
+  const worker = await Tesseract.createWorker("eng");
+  await worker.setParameters({tessedit_char_whitelist:"0123456789", tessedit_pageseg_mode:"8"});
+  const faixas = [[1,15],[16,30],[31,45],[46,60],[61,75]];
+  const resultado = new Array(25).fill(0);
+  for (let r=0;r<5;r++) for (let c=0;c<5;c++){
+    if (r===2 && c===2) continue;
+    const xa=xs[c], xb=xs[c+1], ya=ys[r], yb=ys[r+1];
+    const mx=(xb-xa)*0.03, my=(yb-ya)*0.03;
+    const cw=Math.max(10,Math.round(xb-xa-2*mx)), ch=Math.max(10,Math.round(yb-ya-2*my));
+    const casa=document.createElement("canvas");
+    casa.width=cw*3+50; casa.height=ch*3+50;
+    const cctx=casa.getContext("2d");
+    cctx.fillStyle="#fff"; cctx.fillRect(0,0,casa.width,casa.height);
+    cctx.filter="grayscale(1) contrast(1.4)";
+    cctx.drawImage(cv, xa+mx, ya+my, cw, ch, 25, 25, cw*3, ch*3);
+    const {data} = await worker.recognize(casa);
+    const bruto = parseInt((data.text||"").replace(/\D/g,""),10);
+    resultado[r*5+c] = ajustarFaixa(bruto, faixas[c]);
+  }
+  await worker.terminate();
+  return resultado;
+}
+function ajustarFaixa(n, faixa){
+  if (!n) return 0;
+  const candidatos = [n, n%100, Math.floor(n/10), n%10];
+  for (const cand of candidatos) if (cand>=faixa[0] && cand<=faixa[1]) return cand;
+  return 0;
+}
+desenhar();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

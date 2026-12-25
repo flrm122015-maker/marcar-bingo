@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0b7a3e"/>
+  <circle cx="256" cy="256" r="170" fill="#ffffff"/>
+  <circle cx="256" cy="256" r="170" fill="none" stroke="#ffd83d" stroke-width="18"/>
+  <text x="256" y="232" font-family="Arial, sans-serif" font-size="72" font-weight="bold" fill="#0b7a3e" text-anchor="middle">BINGO</text>
+  <text x="256" y="348" font-family="Arial, sans-serif" font-size="110" font-weight="bold" fill="#14261a" text-anchor="middle">75</text>
+</svg>
