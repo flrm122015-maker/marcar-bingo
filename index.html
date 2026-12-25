@@ -41,7 +41,7 @@ button.secundario{background:#e3f2e7;color:#0b5c2f}
 <body>
 <main>
   <h1>🎱 Marcar Bingo</h1>
-  <p class="sub">Cartela <span id="rotulo">1625</span></p>
+  <p class="sub">Bate a foto da cartela e marca os números</p>
   <div id="banner"></div>
   <div class="grade" id="grade"></div>
   <p id="faltam"></p>
@@ -52,45 +52,34 @@ button.secundario{background:#e3f2e7;color:#0b5c2f}
   </div>
   <div class="botoes">
     <button class="acao secundario" id="btn-limpar">Limpar marcas</button>
-    <button class="acao secundario" id="btn-nova">Nova cartela</button>
+    <button class="acao secundario" id="btn-excluir">Excluir cartela</button>
   </div>
 
   <section id="painel-nova">
-    <h2>Nova cartela</h2>
+    <h2>Cartela</h2>
     <button class="acao" id="btn-foto" style="width:100%">📷 Tirar foto da cartela</button>
     <input id="foto" type="file" accept="image/*" capture="environment" hidden>
     <p id="status-foto">Bate a foto enquadrando só a cartela. Depois confere os números.</p>
-    <label for="novo-rotulo">Número da cartela</label>
-    <input id="novo-rotulo" type="text" inputmode="numeric" placeholder="Ex.: 1625">
     <div class="grade" style="margin-top:12px">
       <div class="letra">B</div><div class="letra">I</div><div class="letra">N</div><div class="letra">G</div><div class="letra">O</div>
     </div>
     <div class="grade-editar" id="grade-editar"></div>
     <div class="botoes">
-      <button class="acao secundario" id="btn-cancelar">Cancelar</button>
+      <button class="acao secundario" id="btn-cancelar">Limpar números</button>
       <button class="acao" id="btn-comecar">Começar</button>
     </div>
   </section>
 
-  <p class="versao">Marcar Bingo v1 · 25/12/2026</p>
+  <p class="versao">Marcar Bingo v2 · 25/12/2026</p>
 </main>
 <script>
 "use strict";
-const CHAVE = "marcar-bingo-v1";
 const LETRAS = ["B","I","N","G","O"];
-// Partida em andamento do Fabrício: cartela 1625, tudo marcado menos 11 e 13.
-const SEMENTE = {
-  rotulo: "1625",
-  casas: [11,27,41,56,75, 13,28,40,60,70, 2,17,0,54,69, 1,24,35,51,65, 12,16,34,50,72],
-  marcados: [27,41,56,75,28,40,60,70,2,17,54,69,1,24,35,51,65,12,16,34,50,72]
-};
-let estado;
-try { estado = JSON.parse(localStorage.getItem(CHAVE)) || null; } catch(e) { estado = null; }
-if (!estado || !Array.isArray(estado.casas) || estado.casas.length !== 25) {
-  estado = JSON.parse(JSON.stringify(SEMENTE));
-  salvar();
-}
-function salvar(){ try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch(e){} }
+// Sem registro e sem banco de dados: uma cartela só, só para marcar.
+// Apaga qualquer cartela antiga guardada pela v1.
+try { localStorage.removeItem("marcar-bingo-v1"); } catch(e){}
+let estado = null;
+function salvar(){}
 const $ = id => document.getElementById(id);
 
 function linhasCompletas(){
@@ -102,7 +91,12 @@ function linhasCompletas(){
   return linhas.filter(l => l.every(m)).length;
 }
 function desenhar(){
-  $("rotulo").textContent = estado.rotulo || "—";
+  const tem = !!estado;
+  $("grade").style.display = tem ? "grid" : "none";
+  document.querySelector(".linha-sorteado").style.display = tem ? "flex" : "none";
+  document.querySelector(".botoes").style.display = tem ? "grid" : "none";
+  $("painel-nova").style.display = tem ? "none" : "block";
+  if (!tem) { $("faltam").textContent = ""; $("banner").style.display = "none"; return; }
   const g = $("grade"); g.innerHTML = "";
   LETRAS.forEach(l => { const d=document.createElement("div"); d.className="letra"; d.textContent=l; g.appendChild(d); });
   estado.casas.forEach((n,i) => {
@@ -158,23 +152,27 @@ const entradas = [];
     g.appendChild(inp); entradas.push(inp);
   }
 })();
-$("btn-nova").onclick = () => {
-  $("painel-nova").style.display = "block";
-  $("novo-rotulo").value = "";
-  entradas.forEach(e => { if (e) e.value = ""; });
-  $("status-foto").textContent = "Bate a foto enquadrando só a cartela. Depois confere os números.";
-  $("painel-nova").scrollIntoView({behavior:"smooth"});
+$("btn-excluir").onclick = () => {
+  if (confirm("Excluir esta cartela?")) {
+    estado = null;
+    entradas.forEach(e => { if (e) e.value = ""; });
+    $("status-foto").textContent = "Bate a foto enquadrando só a cartela. Depois confere os números.";
+    desenhar(); avisar("", false);
+    window.scrollTo({top:0, behavior:"smooth"});
+  }
 };
-$("btn-cancelar").onclick = () => { $("painel-nova").style.display = "none"; };
+$("btn-cancelar").onclick = () => {
+  entradas.forEach(e => { if (e) e.value = ""; });
+};
 $("btn-comecar").onclick = () => {
   const casas = entradas.map(e => e ? (parseInt(e.value,10) || 0) : 0);
   const nums = casas.filter(n => n > 0);
   if (nums.length < 24) { alert("Faltam números: confere as casas vazias antes de começar."); return; }
   if (new Set(nums).size !== nums.length) { alert("Tem número repetido na cartela. Confere antes de começar."); return; }
-  estado = { rotulo: $("novo-rotulo").value.trim(), casas, marcados: [] };
+  estado = { casas, marcados: [] };
   salvar(); desenhar();
   $("painel-nova").style.display = "none";
-  avisar("Cartela nova pronta. Boa sorte!", false);
+  avisar("Cartela pronta. Boa sorte!", false);
   window.scrollTo({top:0, behavior:"smooth"});
 };
 $("btn-foto").onclick = () => $("foto").click();

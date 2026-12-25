@@ -1,4 +1,4 @@
-const C = 'marcar-bingo-v1';
+const C = 'marcar-bingo-v2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icon.svg'])));
   self.skipWaiting();
